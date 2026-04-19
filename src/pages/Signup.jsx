@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Mail, Lock, Eye, EyeOff, User, UserPlus, Sparkles, CheckCircle } from 'lucide-react'
+import { useAuth } from '../context/AuthContext'
 
 const Signup = () => {
   const [formData, setFormData] = useState({
@@ -14,7 +15,9 @@ const Signup = () => {
   const [isLoading, setIsLoading] = useState(false)
   const [errors, setErrors] = useState({})
   const [acceptTerms, setAcceptTerms] = useState(false)
+  const [apiError, setApiError] = useState('')
   const navigate = useNavigate()
+  const { login, backendUrl } = useAuth()
 
   const handleChange = (e) => {
     const { name, value } = e.target
@@ -101,13 +104,38 @@ const Signup = () => {
     if (!validate()) return
     
     setIsLoading(true)
-    
-    // Simulate API call
-    setTimeout(() => {
+    setApiError('')
+
+    try {
+      const res = await fetch(`${backendUrl}/api/auth/register`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          name: formData.name,
+          email: formData.email,
+          password: formData.password,
+        }),
+      })
+
+      const data = await res.json().catch(() => ({}))
+
+      if (!res.ok) {
+        setApiError(data.error || 'Registration failed. Please try again.')
+        setIsLoading(false)
+        return
+      }
+
+      // Auto-login after signup
+      login(data.user, data.token)
       setIsLoading(false)
-      // In real app, handle registration here
       navigate('/')
-    }, 1500)
+    } catch (err) {
+      console.error('Signup error:', err)
+      setApiError('Unable to reach server. Please try again.')
+      setIsLoading(false)
+    }
   }
 
   return (
@@ -131,6 +159,11 @@ const Signup = () => {
         {/* Signup Form */}
         <div className="card shadow-2xl animate-slide-up" style={{ animationDelay: '0.1s' }}>
           <form className="space-y-5" onSubmit={handleSubmit}>
+            {apiError && (
+              <div className="mb-2 rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-700">
+                {apiError}
+              </div>
+            )}
             {/* Name Field */}
             <div>
               <label htmlFor="name" className="block text-sm font-semibold text-gray-700 mb-2">

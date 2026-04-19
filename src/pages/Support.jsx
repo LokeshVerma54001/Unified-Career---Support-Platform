@@ -1,290 +1,325 @@
-import { useState } from 'react'
-import { Send, MessageSquare, Search, CheckCircle, Clock, AlertCircle, HelpCircle } from 'lucide-react'
+import { useState, useEffect } from "react"
+import { Link } from "react-router-dom"
+import {
+  Send,
+  CheckCircle,
+  Clock,
+  AlertCircle,
+  HelpCircle,
+  Bot,
+  ArrowUpRight,
+  Loader,
+  Sparkles,
+  X
+} from "lucide-react"
+import { useAuth } from "../context/AuthContext.jsx"
+import { useNavigate } from "react-router-dom"
 
-const Support = () => {
-  const [query, setQuery] = useState('')
-  const [submittedQueries, setSubmittedQueries] = useState([])
-  const [selectedCategory, setSelectedCategory] = useState('')
-  const [isSubmitting, setIsSubmitting] = useState(false)
+import { getAISupport, escalateTicket } from "../services/supportService"
 
-  const categories = [
-    { id: 'technical', label: 'Technical Support', icon: '🔧' },
-    { id: 'billing', label: 'Billing & Payments', icon: '💳' },
-    { id: 'account', label: 'Account Issues', icon: '👤' },
-    { id: 'feature', label: 'Feature Request', icon: '✨' },
-    { id: 'bug', label: 'Bug Report', icon: '🐛' },
-    { id: 'general', label: 'General Inquiry', icon: '💬' },
-  ]
+export default function Support() {
 
-  const faqItems = [
-    {
-      question: 'How does the resume analysis work?',
-      answer: 'Our AI analyzes your resume for structure, content, ATS compatibility, and provides personalized feedback to help you improve.',
-      category: 'technical',
-    },
-    {
-      question: 'Can I practice interviews multiple times?',
-      answer: 'Yes! You can practice as many times as you want. Each session adapts to your responses and provides new questions.',
-      category: 'feature',
-    },
-    {
-      question: 'How do I update my account information?',
-      answer: 'You can update your account information by going to your profile settings in the account section.',
-      category: 'account',
-    },
-    {
-      question: 'What payment methods do you accept?',
-      answer: 'We accept all major credit cards, PayPal, and bank transfers. All payments are processed securely.',
-      category: 'billing',
-    },
-  ]
+  /* ---------------- STATE ---------------- */
 
-  const handleSubmit = async (e) => {
-    e.preventDefault()
-    if (!query.trim() || !selectedCategory) return
+  const [query, setQuery] = useState("")
+  const [aiResponse, setAiResponse] = useState(null)
+  const [aiProvider, setAiProvider] = useState(null)
+  const [tickets, setTickets] = useState([])
+  const [loading, setLoading] = useState(false)
+  const [escalating, setEscalating] = useState(false)
+  const [error, setError] = useState(null)
 
-    setIsSubmitting(true)
+  /* ---------------- LOAD SAVED TICKETS ---------------- */
 
-    // Simulate API call for intelligent routing
-    setTimeout(() => {
-      const newQuery = {
-        id: Date.now(),
-        query: query,
-        category: selectedCategory,
-        status: 'routed',
-        department: getDepartmentForCategory(selectedCategory),
-        timestamp: new Date(),
-        response: null,
+  useEffect(() => {
+    const saved = JSON.parse(localStorage.getItem("supportTickets") || "[]")
+    setTickets(saved)
+  }, [])
+
+  useEffect(() => {
+    localStorage.setItem("supportTickets", JSON.stringify(tickets))
+  }, [tickets])
+
+  /* ---------------- ASK AI ---------------- */
+
+  const handleAskAI = async () => {
+    if (!query.trim()) {
+      setError("Please enter your question")
+      return
+    }
+
+    setLoading(true)
+    setError(null)
+    setAiResponse(null)
+
+    try {
+      const { answer, provider } = await getAISupport(query)
+      setAiResponse(answer)
+      setAiProvider(provider)
+    } catch (err) {
+      setError("AI failed to respond")
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  /* ---------------- ESCALATE ---------------- */
+
+  const escalateToTicket = async () => {
+    setEscalating(true)
+
+    const ticket = {
+      id: "T-" + Date.now(),
+      question: query,
+      aiResponse,
+      status: "pending",
+      category: detectCategory(query),
+      createdAt: new Date().toISOString()
+    }
+
+    try {
+      await escalateTicket(ticket)
+      ticket.sentToBackend = true
+    } catch {
+      ticket.sentToBackend = false
+    }
+
+    setTickets(prev => [ticket, ...prev])
+    setQuery("")
+    setAiResponse(null)
+    setEscalating(false)
+  }
+
+  /* ---------------- HELPERS ---------------- */
+
+  const detectCategory = (text) => {
+    const t = text.toLowerCase()
+    if (t.includes("array") || t.includes("dsa")) return "DSA"
+    if (t.includes("resume")) return "Resume"
+    if (t.includes("interview")) return "Interview"
+    if (t.includes("project")) return "Project"
+    if (t.includes("placement") || t.includes("job")) return "Placement"
+    return "General"
+  }
+
+  const statusIcon = (status) => {
+    if (status === "pending") return <Clock size={18} className="text-yellow-500"/>
+    if (status === "resolved") return <CheckCircle size={18} className="text-green-500"/>
+    return <AlertCircle size={18}/>
+  }
+
+  const providerBadge = () => {
+    if (!aiProvider) return null
+    return (
+      <span className="text-xs bg-blue-100 text-blue-700 px-3 py-1 rounded-full">
+        {aiProvider}
+      </span>
+    )
+  }
+
+  /* ---------------- UI ---------------- */
+
+  const { user } = useAuth()
+    const navigate = useNavigate()
+  
+    useEffect(() => {
+      if (!user) {
+        navigate("/login")
       }
-
-      // Simulate getting an auto-response
-      setTimeout(() => {
-        newQuery.status = 'answered'
-        newQuery.response = generateAutoResponse(newQuery.query, newQuery.category)
-        setSubmittedQueries(prev => prev.map(q => q.id === newQuery.id ? newQuery : q))
-      }, 2000)
-
-      setSubmittedQueries(prev => [newQuery, ...prev])
-      setQuery('')
-      setSelectedCategory('')
-      setIsSubmitting(false)
-    }, 1000)
-  }
-
-  const getDepartmentForCategory = (category) => {
-    const departmentMap = {
-      technical: 'Technical Support Team',
-      billing: 'Billing Department',
-      account: 'Account Management',
-      feature: 'Product Team',
-      bug: 'Development Team',
-      general: 'Customer Support',
-    }
-    return departmentMap[category] || 'General Support'
-  }
-
-  const generateAutoResponse = (query, category) => {
-    // Simulate intelligent auto-responses
-    const responses = {
-      technical: 'Thank you for your technical inquiry. Our technical support team has received your query and will respond within 24 hours. In the meantime, please check our FAQ section for common solutions.',
-      billing: 'Your billing inquiry has been forwarded to our billing department. They typically respond within 1-2 business days. For urgent matters, please call our support line.',
-      account: 'We\'ve received your account-related query. Our account management team will review your request and get back to you soon.',
-      feature: 'Thank you for your feature request! Our product team reviews all suggestions and considers them for future updates.',
-      bug: 'We appreciate you reporting this issue. Our development team will investigate and work on a fix. You\'ll receive updates via email.',
-      general: 'Thank you for reaching out. Our support team will review your inquiry and respond as soon as possible.',
-    }
-    return responses[category] || responses.general
-  }
-
-  const getStatusIcon = (status) => {
-    switch (status) {
-      case 'answered':
-        return <CheckCircle className="text-green-500" size={20} />
-      case 'routed':
-        return <Clock className="text-yellow-500" size={20} />
-      default:
-        return <AlertCircle className="text-gray-500" size={20} />
-    }
-  }
-
-  const getStatusColor = (status) => {
-    switch (status) {
-      case 'answered':
-        return 'bg-green-100 text-green-800 border-green-200'
-      case 'routed':
-        return 'bg-yellow-100 text-yellow-800 border-yellow-200'
-      default:
-        return 'bg-gray-100 text-gray-800 border-gray-200'
-    }
-  }
+    }, [user, loading])
+  
+    // if (loading) return <p>Loading...</p>
 
   return (
-    <div className="container mx-auto px-4 py-12 animate-fade-in">
+    <div className="min-h-screen bg-slate-50 px-4 py-12">
+
       <div className="max-w-6xl mx-auto">
-        <div className="text-center mb-12 animate-slide-up">
-          <div className="inline-block mb-4">
-            <div className="w-16 h-16 bg-gradient-to-br from-green-500 to-green-700 rounded-full flex items-center justify-center mx-auto shadow-lg animate-float">
-              <HelpCircle className="text-white" size={32} />
-            </div>
+
+        {/* HEADER */}
+        <div className="text-center mb-12">
+          <div className="w-16 h-16 bg-blue-600 rounded-full flex items-center justify-center mx-auto mb-3">
+            <HelpCircle size={28} className="text-white"/>
           </div>
-          <h1 className="text-4xl md:text-5xl font-bold mb-4 gradient-text">Support Center</h1>
-          <p className="text-xl text-gray-600">
-            Get instant answers to your queries with intelligent routing to the right department
-          </p>
+          <h1 className="text-4xl font-bold">AI Career Support</h1>
+          <p className="text-gray-500">Ask AI → Escalate → Track Tickets</p>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {/* Query Submission */}
-          <div className="lg:col-span-2 space-y-6">
-            {/* Submit Query Form */}
-            <div className="card animate-slide-up shadow-xl">
-              <h2 className="text-2xl font-bold mb-6 flex items-center">
-                <MessageSquare className="mr-3 text-primary-600 animate-pulse-slow" size={28} />
-                Submit Your Query
+
+          {/* LEFT SIDE */}
+          <div className="lg:col-span-2 space-y-8">
+
+            {/* ASK AI */}
+            <div className="bg-white p-6 rounded-xl shadow">
+
+              <h2 className="flex items-center gap-2 font-semibold mb-3">
+                <Bot size={18}/> Ask AI
               </h2>
 
-              <form onSubmit={handleSubmit} className="space-y-4">
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">
-                    Select Category
-                  </label>
-                  <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                    {categories.map((cat, index) => (
-                      <button
-                        key={cat.id}
-                        type="button"
-                        onClick={() => setSelectedCategory(cat.id)}
-                        className={`p-4 rounded-lg border-2 transition-all duration-300 text-left hover:scale-105 active:scale-95 ${
-                          selectedCategory === cat.id
-                            ? 'border-primary-500 bg-primary-50 shadow-lg scale-105'
-                            : 'border-gray-200 hover:border-primary-300 hover:bg-gray-50'
-                        }`}
-                        style={{ animationDelay: `${index * 0.05}s` }}
-                      >
-                        <div className="text-2xl mb-1">{cat.icon}</div>
-                        <div className="text-sm font-semibold text-gray-700">{cat.label}</div>
-                      </button>
-                    ))}
-                  </div>
-                </div>
+              <textarea
+                className="w-full border rounded-lg p-4 h-28"
+                placeholder="Example: I am weak in arrays"
+                value={query}
+                onChange={(e)=>setQuery(e.target.value)}
+              />
 
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">
-                    Describe Your Issue or Question
-                  </label>
-                  <textarea
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Please provide details about your query, issue, or question..."
-                    className="input-field h-32 resize-none"
-                    required
-                  />
-                </div>
-
+              <div className="flex justify-end mt-3">
                 <button
-                  type="submit"
-                  disabled={!query.trim() || !selectedCategory || isSubmitting}
-                  className="btn-primary w-full disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center space-x-2"
+                  onClick={handleAskAI}
+                  disabled={loading}
+                  className="bg-blue-600 text-white px-6 py-2 rounded-lg flex items-center gap-2"
                 >
-                  {isSubmitting ? (
-                    <>
-                      <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white" />
-                      <span>Submitting...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Send size={20} />
-                      <span>Submit Query</span>
-                    </>
-                  )}
+                  {loading ? <Loader className="animate-spin" size={16}/> : <Send size={16}/>}
+                  Ask AI
                 </button>
-              </form>
-            </div>
+              </div>
 
-            {/* Query History */}
-            <div className="card animate-slide-up" style={{ animationDelay: '0.2s' }}>
-              <h2 className="text-2xl font-bold mb-6">Your Queries</h2>
-              
-              {submittedQueries.length === 0 ? (
-                <div className="text-center py-12 text-gray-500 animate-fade-in">
-                  <MessageSquare className="mx-auto mb-4 text-gray-400 animate-pulse-slow" size={48} />
-                  <p>No queries submitted yet</p>
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  {submittedQueries.map((item, index) => (
-                    <div
-                      key={item.id}
-                      className={`border-2 rounded-lg p-6 shadow-md hover:shadow-lg transition-all duration-300 animate-slide-up ${getStatusColor(item.status)}`}
-                      style={{ animationDelay: `${index * 0.1}s` }}
-                    >
-                      <div className="flex items-start justify-between mb-3">
-                        <div className="flex items-center space-x-3">
-                          {getStatusIcon(item.status)}
-                          <div>
-                            <div className="font-semibold capitalize">{item.status}</div>
-                            <div className="text-sm opacity-75">
-                              Routed to: {item.department}
-                            </div>
-                          </div>
-                        </div>
-                        <div className="text-sm opacity-75">
-                          {item.timestamp.toLocaleString()}
-                        </div>
-                      </div>
-                      
-                      <div className="mb-3">
-                        <div className="font-semibold mb-1">Your Query:</div>
-                        <p className="opacity-90">{item.query}</p>
-                      </div>
-
-                      {item.response && (
-                        <div className="mt-4 pt-4 border-t border-current border-opacity-20">
-                          <div className="font-semibold mb-1">Response:</div>
-                          <p className="opacity-90">{item.response}</p>
-                        </div>
-                      )}
-                    </div>
-                  ))}
+              {error && (
+                <div className="mt-3 text-red-600 text-sm flex items-center gap-2">
+                  <AlertCircle size={16}/> {error}
                 </div>
               )}
+
             </div>
+
+            {/* AI RESPONSE */}
+            {aiResponse && (
+              <div className="bg-blue-50 border border-blue-200 p-6 rounded-xl">
+
+                <div className="flex justify-between items-center mb-2">
+                  <p className="font-semibold flex items-center gap-2">
+                    <Sparkles size={16}/> AI Suggestion
+                  </p>
+                  {providerBadge()}
+                </div>
+
+                <p className="text-gray-700 whitespace-pre-line">{aiResponse}</p>
+
+                <button
+                  onClick={escalateToTicket}
+                  disabled={escalating}
+                  className="mt-4 text-blue-600 flex items-center gap-1"
+                >
+                  {escalating ? "Escalating..." : "Need mentor help?"}
+                  <ArrowUpRight size={14}/>
+                </button>
+
+              </div>
+            )}
+
+            {/* TICKETS */}
+            <div className="bg-white p-6 rounded-xl shadow">
+
+              <h2 className="font-semibold mb-4">
+                My Tickets ({tickets.length})
+              </h2>
+
+              {tickets.length === 0 && (
+                <p className="text-gray-500 text-center">No tickets yet</p>
+              )}
+
+              <div className="space-y-4">
+
+                {tickets.map(t => (
+                  <div key={t.id} className="border rounded-lg p-4">
+
+                    <div className="flex justify-between items-center mb-2">
+                      <div className="flex items-center gap-2">
+                        {statusIcon(t.status)}
+                        <span className="capitalize">{t.status}</span>
+                        <span className="text-xs bg-gray-100 px-2 py-1 rounded">
+                          {t.category}
+                        </span>
+                      </div>
+
+                      <span className="text-xs text-gray-400">
+                        {new Date(t.createdAt).toLocaleString()}
+                      </span>
+                    </div>
+
+                    <p className="font-medium">Q: {t.question}</p>
+
+                    <p className="text-sm text-gray-600 mt-1">
+                      AI: {t.aiResponse}
+                    </p>
+
+                  </div>
+                ))}
+
+              </div>
+
+            </div>
+
           </div>
 
-          {/* FAQ Section */}
-          <div className="lg:col-span-1 animate-slide-in-right" style={{ animationDelay: '0.3s' }}>
-            <div className="card sticky top-24 shadow-xl">
-              <h2 className="text-2xl font-bold mb-6 flex items-center">
-                <HelpCircle className="mr-3 text-primary-600 animate-pulse-slow" size={28} />
+          {/* RIGHT SIDE */}
+          <div className="space-y-8">
+
+            {/* KNOWLEDGE BASE */}
+            <div className="bg-white p-6 rounded-xl shadow">
+
+              <h2 className="font-semibold mb-4">
+                Knowledge Base
+              </h2>
+
+              <div className="space-y-3">
+
+                <Link to="/support/dsa" className="block border p-3 rounded hover:bg-blue-50">
+                  🗺️ DSA Roadmap
+                </Link>
+
+                <Link to="/support/resume" className="block border p-3 rounded hover:bg-green-50">
+                  📄 Resume Tips
+                </Link>
+
+                <Link to="/support/interview" className="block border p-3 rounded hover:bg-purple-50">
+                  🎤 Interview Tips
+                </Link>
+
+                <Link to="/support/projects" className="block border p-3 rounded hover:bg-orange-50">
+                  💻 Project Ideas
+                </Link>
+
+                <Link to="/support/placement" className="block border p-3 rounded hover:bg-red-50">
+                  🎯 Placement Guide
+                </Link>
+
+              </div>
+
+            </div>
+
+            {/* FAQ */}
+            <div className="bg-white p-6 rounded-xl shadow">
+
+              <h2 className="font-semibold mb-4">
                 FAQ
               </h2>
 
-              <div className="space-y-4">
-                {faqItems.map((item, index) => (
-                  <div
-                    key={index}
-                    className="border border-gray-200 rounded-lg p-4 hover:border-primary-300 hover:shadow-md transition-all duration-300 hover:scale-105 cursor-pointer animate-slide-up"
-                    style={{ animationDelay: `${index * 0.1}s` }}
-                  >
-                    <div className="font-semibold text-gray-800 mb-2">{item.question}</div>
-                    <div className="text-sm text-gray-600">{item.answer}</div>
-                  </div>
-                ))}
+              <div className="space-y-3 text-sm">
+
+                <div>
+                  <b>How does AI help?</b>
+                  <p className="text-gray-600">AI gives instant guidance.</p>
+                </div>
+
+                <div>
+                  <b>When to escalate?</b>
+                  <p className="text-gray-600">If AI answer is not enough.</p>
+                </div>
+
+                <div>
+                  <b>Can I track progress?</b>
+                  <p className="text-gray-600">Yes, inside roadmaps.</p>
+                </div>
+
               </div>
 
-              <div className="mt-6 p-4 bg-primary-50 rounded-lg border border-primary-200">
-                <div className="font-semibold text-primary-900 mb-2">Need More Help?</div>
-                <p className="text-sm text-primary-700">
-                  Can't find what you're looking for? Submit a query and our intelligent system will route it to the right department.
-                </p>
-              </div>
             </div>
+
           </div>
+
         </div>
       </div>
     </div>
   )
 }
-
-export default Support
-

@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { FileText, Video, HelpCircle, Home, X, Menu, Info } from 'lucide-react'
+import { useAuth } from "../context/AuthContext.jsx"
+import { useNavigate } from "react-router-dom"
 
 const Layout = ({ children }) => {
   const location = useLocation()
@@ -47,6 +49,9 @@ const Layout = ({ children }) => {
     setIsMobileMenuOpen(false)
   }
 
+
+  const { user, loading } = useAuth()
+
   return (
     <div className="min-h-screen flex flex-col">
       <header className="bg-white/95 backdrop-blur-md border-b border-gray-100 sticky top-0 z-50">
@@ -88,6 +93,7 @@ const Layout = ({ children }) => {
             </nav>
 
             {/* Auth Buttons */}
+            {!user &&
             <div className="hidden md:flex items-center space-x-4">
               <Link
                 to="/login"
@@ -102,6 +108,7 @@ const Layout = ({ children }) => {
                 Sign Up
               </Link>
             </div>
+            }
 
             {/* Mobile menu button */}
             <div className="md:hidden">
@@ -176,6 +183,7 @@ const Layout = ({ children }) => {
               </nav>
 
               {/* Mobile Auth Buttons */}
+              {!user &&
               <div className="space-y-3 pt-6 border-t border-gray-200">
                 <Link
                   to="/login"
@@ -192,6 +200,7 @@ const Layout = ({ children }) => {
                   Sign Up
                 </Link>
               </div>
+              }
             </div>
           </div>
         </>

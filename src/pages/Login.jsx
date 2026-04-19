@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Mail, Lock, Eye, EyeOff, LogIn, Sparkles } from 'lucide-react'
+import { useAuth } from '../context/AuthContext'
 
 const Login = () => {
   const [formData, setFormData] = useState({
@@ -10,7 +11,9 @@ const Login = () => {
   const [showPassword, setShowPassword] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [errors, setErrors] = useState({})
+  const [apiError, setApiError] = useState('')
   const navigate = useNavigate()
+  const { login, backendUrl } = useAuth()
 
   const handleChange = (e) => {
     const { name, value } = e.target
@@ -52,13 +55,37 @@ const Login = () => {
     if (!validate()) return
     
     setIsLoading(true)
-    
-    // Simulate API call
-    setTimeout(() => {
+    setApiError('')
+
+    try {
+      // console.log(formData)
+      const res = await fetch(`${backendUrl}/api/auth/login`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          email: formData.email.toLocaleLowerCase(),
+          password: formData.password,
+        }),
+      })
+
+      const data = await res.json().catch(() => ({}))
+
+      if (!res.ok) {
+        setApiError(data.error || 'Login failed. Please try again.')
+        setIsLoading(false)
+        return
+      }
+
+      login(data.user, data.token)
       setIsLoading(false)
-      // In real app, handle authentication here
       navigate('/')
-    }, 1500)
+    } catch (err) {
+      console.error('Login error:', err)
+      setApiError('Unable to reach server. Please try again.')
+      setIsLoading(false)
+    }
   }
 
   return (
@@ -82,6 +109,11 @@ const Login = () => {
         {/* Login Form */}
         <div className="card shadow-2xl animate-slide-up" style={{ animationDelay: '0.1s' }}>
           <form className="space-y-6" onSubmit={handleSubmit}>
+            {apiError && (
+              <div className="mb-2 rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-700">
+                {apiError}
+              </div>
+            )}
             {/* Email Field */}
             <div>
               <label htmlFor="email" className="block text-sm font-semibold text-gray-700 mb-2">

@@ -32,6 +32,8 @@ const Home = () => {
     { icon: Sparkles, value: '50K+', label: 'Resumes Analyzed' },
   ]
 
+
+
   return (
     <div className="overflow-hidden">
       {/* Hero Section */}

@@ -33,7 +33,22 @@ npm install
 Create a `.env` file in the root directory:
 
 ```env
+# Required: At least one AI provider for question generation
 VITE_GEMINI_API_KEY=your_gemini_api_key_here
+
+# Optional: For better Natural Language Understanding (ChatGPT)
+# ChatGPT has superior NLU - better at understanding your answers and generating follow-ups
+# If both are provided, ChatGPT will be used by default
+VITE_OPENAI_API_KEY=your_openai_api_key_here
+
+# Optional: AI Provider for questions ('openai' or 'gemini')
+# Default: 'openai' if OpenAI key is available, else 'gemini'
+VITE_AI_PROVIDER=openai
+
+# Optional: For premium TTS (OpenAI) - much better voice quality
+# Uses the same VITE_OPENAI_API_KEY above
+# Leave empty to use free browser TTS
+VITE_TTS_PROVIDER=browser
 ```
 
 ### Getting Your Gemini API Key
@@ -44,6 +59,56 @@ VITE_GEMINI_API_KEY=your_gemini_api_key_here
 4. Copy the API key and add it to your `.env` file
 
 **Note**: Gemini API has a generous free tier that should be sufficient for development and testing.
+
+### Text-to-Speech (TTS) Options
+
+The interview assistant supports two TTS providers:
+
+#### 1. Browser TTS (Default - Free)
+- **No setup required** - Works out of the box
+- Uses your browser's built-in speech synthesis
+- Quality varies by browser/OS
+- **Pros**: Free, no API keys, works offline
+- **Cons**: Limited voice quality, robotic sound
+
+#### 2. OpenAI TTS (Premium - Free Tier Available) ⭐ RECOMMENDED
+- **HD Quality** - Most human-like, natural voices
+- **Free tier**: 4 million characters/month
+- **Setup**:
+  1. Get API key from [OpenAI Platform](https://platform.openai.com/api-keys)
+  2. Add `VITE_OPENAI_API_KEY=your_key_here` to `.env`
+  3. (Optional) Set `VITE_TTS_PROVIDER=openai` in `.env` (auto-detected if key exists)
+- **Voice Options** (set `VITE_TTS_VOICE` in `.env`):
+  - `nova` (default) - **MOST HUMAN-LIKE** ⭐ Bright, energetic, natural conversational tone
+  - `alloy` - Balanced, natural, friendly (also very human-like)
+  - `fable` - Warm, friendly, storytelling tone
+  - `echo` - Clear, professional
+  - `onyx` - Deep, authoritative
+  - `shimmer` - Soft, gentle
+- **Settings**: Uses `tts-1-hd` model with 0.95 speed for natural human pace
+- **Pros**: Very natural voices, professional quality, human-like pace and pitch
+- **Cons**: Requires API key, uses credits (but free tier is generous)
+
+**Recommendation**: Use OpenAI TTS with `nova` voice for the most human-like interview experience. The free tier (4M chars/month) is more than enough for practice interviews.
+
+### AI Provider for Questions (Natural Language Understanding)
+
+The interview assistant supports two AI providers for generating questions:
+
+#### 1. ChatGPT (OpenAI) - **RECOMMENDED** ⭐
+- **Superior Natural Language Understanding** - Better at understanding your answers
+- **Smarter Follow-ups** - Asks questions that show it truly understood what you said
+- **Context Awareness** - References specific details you mentioned
+- **Adaptive** - Adjusts to your communication style
+- **Setup**: Just add `VITE_OPENAI_API_KEY` (same key used for TTS)
+- **Model**: Uses `gpt-4o-mini` (fast, cost-effective, excellent NLU)
+
+#### 2. Gemini (Google)
+- **Free tier available**
+- Good for basic question generation
+- **Setup**: Add `VITE_GEMINI_API_KEY`
+
+**Recommendation**: Use ChatGPT (OpenAI) for the best natural language understanding. It will better understand your answers and ask more relevant follow-up questions. The same OpenAI API key works for both TTS and question generation.
 
 ### Running the Application
 
